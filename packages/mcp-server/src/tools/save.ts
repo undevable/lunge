@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { extname } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type { Session } from "../session.js";
+import { fileErrorMessage, resolveWritePath } from "../workspacePaths.js";
 
 interface Step {
   id?: string;
@@ -46,7 +47,7 @@ export function registerSaveTool(server: McpServer, session: Session): void {
         "request (optional, explicit spec; defaults to last call's request), assert, extract, tags, name (optional, set collection name). " +
         "Returns {saved, path, stepId, stepCount} or isError if no prior request and no explicit request.",
       inputSchema: {
-        path: z.string().describe("Collection file path (.yaml/.yml/.json)."),
+        path: z.string().describe("Collection file path (.yaml/.yml/.json) inside the workspace."),
         id: z.string().optional().describe("Step id. Defaults to a generated one."),
         type: z.enum(["http", "graphql", "ws", "sse"]).optional().describe("Step type; defaults to the last request's type."),
         request: z.record(z.string(), z.any()).optional().describe("Explicit request spec. Defaults to the last call's request."),
@@ -67,7 +68,14 @@ export function registerSaveTool(server: McpServer, session: Session): void {
         };
       }
 
-      const col = loadExisting(args.path);
+      let target: string;
+      let col: Collection;
+      try {
+        target = resolveWritePath(args.path);
+        col = loadExisting(target);
+      } catch (e) {
+        return { isError: true, content: [{ type: "text" as const, text: `save_request failed: ${fileErrorMessage(e)}` }] };
+      }
       if (args.name) col.name = args.name;
       col.steps ??= [];
       const id = args.id ?? `step-${col.steps.length + 1}`;
@@ -81,7 +89,11 @@ export function registerSaveTool(server: McpServer, session: Session): void {
         tags: args.tags,
       };
       col.steps.push(step);
-      writeFileSync(args.path, serialize(col, args.path), "utf8");
+      try {
+        writeFileSync(target, serialize(col, target), "utf8");
+      } catch (e) {
+        return { isError: true, content: [{ type: "text" as const, text: `save_request failed: ${fileErrorMessage(e)}` }] };
+      }
       return {
         content: [
           {

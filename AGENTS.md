@@ -42,6 +42,12 @@ Implemented tools: `http_request`, `graphql_request`, `graphql_introspect`, `ws_
 - `import_openapi` also accepts `includeTags` (string[]) and `maxSteps` (int).
 - `import_har` also accepts `only2xx` (boolean) and `maxSteps` (int).
 
+Both `path` and `out` are confined to the workspace (server cwd, or
+`LUNGE_WORKSPACE_DIR`) by `src/workspacePaths.ts`, as are the paths of
+`run_collection`, `list_collections`, `save_request` and `save_collection`.
+File and parser errors never echo file contents.
+Tests: `pnpm --filter lunge-mcp test`.
+
 Note: the param is `out`, not `writeTo` / `write_to` / `filePath`. The tool
 returns `{ ok, imported, name, steps, writtenTo }` where `writtenTo` is `null`
 when `out` is not provided.
