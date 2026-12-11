@@ -1,6 +1,6 @@
 {
   "name": "lunge-mcp",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "Agent-native advanced API client - execute and test REST/GraphQL/WS/SSE/gRPC requests from any MCP-capable AI agent",
   "mcpName": "io.github.thuupx/lunge",
   "type": "module",
