@@ -42,6 +42,10 @@ Implemented tools: `http_request`, `graphql_request`, `graphql_introspect`, `ws_
 - `import_openapi` also accepts `includeTags` (string[]) and `maxSteps` (int).
 - `import_har` also accepts `only2xx` (boolean) and `maxSteps` (int).
 
+Both `path` and `out` are confined to the import directory (server cwd, or
+`LUNGE_IMPORT_DIR`) by `src/importPaths.ts`; errors never echo file contents.
+Tests: `pnpm --filter lunge-mcp test`.
+
 Note: the param is `out`, not `writeTo` / `write_to` / `filePath`. The tool
 returns `{ ok, imported, name, steps, writtenTo }` where `writtenTo` is `null`
 when `out` is not provided.
