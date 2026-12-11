@@ -50,6 +50,8 @@ Restart the client and ask the agent to list tools - you should see
 
 ## Tools
 
+Tools that read or write files (`import_openapi`, `import_har`, `run_collection`, `list_collections`, `save_request`, `save_collection`) only work inside the workspace: the server's working directory by default, or the folder set in the `LUNGE_WORKSPACE_DIR` environment variable when the server starts. Paths outside it, including `../` escapes and symlinks that lead out, are rejected.
+
 ### Request
 
 | Tool | Signature | Notes |
@@ -86,8 +88,6 @@ Restart the client and ask the agent to list tools - you should see
 | `import_curl` | `import_curl(cmd)` | Parse a cURL command into a request definition. |
 | `import_openapi` | `import_openapi(spec)` | Import operations from an OpenAPI spec. |
 | `import_har` | `import_har(file)` | Import entries from a HAR archive. |
-
-Import tools only read and write files inside the import directory: the server's working directory by default, or the folder set in the `LUNGE_IMPORT_DIR` environment variable when the server starts. Paths outside it, including `../` escapes and symlinks that lead out, are rejected.
 
 ### Policy
 

@@ -5,6 +5,7 @@ import { extname } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type { Session } from "../session.js";
 import type { HistoryEntry } from "../session.js";
+import { fileErrorMessage, resolveWritePath } from "../workspacePaths.js";
 
 /** Compact, accurate collection format reference derived from the actual assertion engine
  *  (crates/core/src/assert.rs) and the collection runner (collections.ts). */
@@ -189,7 +190,7 @@ export function registerHistoryTools(server: McpServer, session: Session): void 
         "Steps preserve extraction chaining ({{var}} from earlier steps' extract). " +
         "Returns {saved, path, stepCount, stepIds}.",
       inputSchema: {
-        path: z.string().describe("Collection file path (.json/.yaml/.yml)."),
+        path: z.string().describe("Collection file path (.json/.yaml/.yml) inside the workspace."),
         fromHistory: z.array(z.string()).optional().describe("History entry ids to save (e.g. ['req_1','req_3']). Omit to save ALL history."),
         steps: z.array(z.record(z.string(), z.any())).optional().describe("Explicit step specs. Overrides fromHistory if provided."),
         name: z.string().optional().describe("Collection name."),
@@ -235,7 +236,14 @@ export function registerHistoryTools(server: McpServer, session: Session): void 
       }
 
       // Load existing collection (to merge) or start fresh.
-      const col = loadExisting(args.path);
+      let target: string;
+      let col: Collection;
+      try {
+        target = resolveWritePath(args.path);
+        col = loadExisting(target);
+      } catch (e) {
+        return { isError: true, content: [{ type: "text" as const, text: `save_collection failed: ${fileErrorMessage(e)}` }] };
+      }
       if (args.name) col.name = args.name;
       if (args.description) col.description = args.description;
       if (args.vars) col.vars = { ...(col.vars ?? {}), ...args.vars };
@@ -249,7 +257,11 @@ export function registerHistoryTools(server: McpServer, session: Session): void 
         stepIds.push(id);
       }
 
-      writeFileSync(args.path, serialize(col, args.path), "utf8");
+      try {
+        writeFileSync(target, serialize(col, target), "utf8");
+      } catch (e) {
+        return { isError: true, content: [{ type: "text" as const, text: `save_collection failed: ${fileErrorMessage(e)}` }] };
+      }
       return {
         content: [
           {

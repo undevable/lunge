@@ -2,12 +2,13 @@
  * Declarative collection loading and execution. Collections are YAML/JSON files describing
  * ordered steps with per-step assertions and variable extraction (see docs/collection-format.md).
  */
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, realpathSync } from "node:fs";
 import { join, extname, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { httpRequest, graphqlRequest, wsSession, sseSession } from "./native.js";
 import type { ExecResult } from "./native.js";
 import type { Session } from "./session.js";
+import { isInside } from "./workspacePaths.js";
 
 export interface Step {
   id?: string;
@@ -78,7 +79,8 @@ export function loadCollection(path: string): Collection {
   return parseYaml(text) as Collection;
 }
 
-export function listCollectionFiles(dir: string): string[] {
+/** List collection files under `dir`. With `confineTo`, entries whose real path leaves it are skipped. */
+export function listCollectionFiles(dir: string, confineTo?: string): string[] {
   const root = resolve(dir);
   const out: string[] = [];
   const walk = (d: string, depth: number) => {
@@ -86,6 +88,15 @@ export function listCollectionFiles(dir: string): string[] {
     for (const entry of readdirSync(d)) {
       if (entry === "node_modules" || entry.startsWith(".")) continue;
       const p = join(d, entry);
+      if (confineTo) {
+        let real: string;
+        try {
+          real = realpathSync(p);
+        } catch {
+          continue;
+        }
+        if (!isInside(confineTo, real)) continue;
+      }
       const st = statSync(p);
       if (st.isDirectory()) walk(p, depth + 1);
       else if ([".yaml", ".yml", ".json"].includes(extname(p))) out.push(p);
@@ -140,9 +151,9 @@ export interface RunReport {
 export async function runCollection(
   session: Session,
   path: string,
-  opts: { env?: string; only?: string[]; tags?: string[] } = {},
+  opts: { env?: string; only?: string[]; tags?: string[]; collection?: Collection } = {},
 ): Promise<RunReport> {
-  const col = loadCollection(path);
+  const col = opts.collection ?? loadCollection(path);
   const steps = col.steps ?? [];
   const report: RunReport = { name: col.name ?? path, ok: true, passed: 0, failed: 0, skipped: 0, steps: [] };
 
